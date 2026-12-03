@@ -12,6 +12,9 @@ Run `forksync run-all --escalate` from a lightweight host scheduler (`systemd`, 
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Clear caller agent env vars so manual runs from inside another Paseo session still target FORKSYNC_REPO_DIR.
+unset PASEO_AGENT_ID PASEO_WORKSPACE_ID PASEO_SESSION_ID || true
+
 # Reads prompt prepared by forksync and launches a Paseo agent in the repo directory.
 PROMPT="$(cat "$FORKSYNC_PROMPT_FILE")"
 
