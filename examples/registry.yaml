@@ -1,0 +1,17 @@
+# Example host-level registry (~/.config/forksync/registry.yaml)
+# Keep personal paths, proxy settings, agent launchers, and notifier hooks on your host — never commit secrets.
+
+env:
+  NODE_NO_WARNINGS: "1"
+
+escalator:
+  type: command
+  command: "~/.local/bin/forksync-escalate.sh"
+
+notifiers:
+  - type: command
+    command: "~/.local/bin/forksync-notify.sh"
+
+repos:
+  - path: ~/Code/my-plugin-fork
+  - path: ~/Code/my-app-fork

@@ -1,0 +1,46 @@
+# Example: Tracking upstream minor semver releases with reconcile commits and a custom release script
+version: 1
+name: my-app-fork
+
+upstream:
+  url: https://github.com/OWNER/UPSTREAM-APP.git
+  remote: upstream
+  branch: main
+  strategy: semver-tag
+  bumpPolicy: minor
+  versionFile: package.json
+  reconcile:
+    enabled: true
+    scanLimit: 300
+
+fork:
+  originRemote: origin
+  branch: fork
+  invariantsDoc: FORK.md
+  commitMessage: "merge(fork): sync upstream {target}"
+  adaptCommitMessage: "fix(fork): adapt upstream {target}"
+
+verify:
+  setup:
+    run: npm ci
+    when: changed
+    watchFiles: [package-lock.json]
+    missingPath: node_modules
+  commands:
+    - name: build
+      run: npm run build
+    - name: typecheck
+      run: npm run typecheck
+    - name: lint
+      run: npm run lint
+
+publish:
+  mode: release-hook
+  requireAiBeforePublish: true # Hand off even clean merges so AI can author release notes before tagging
+  pushBranchBeforeReleaseHook: true
+  releaseCommand: "./scripts/release.sh --push"
+
+ai:
+  rules:
+    - "Update FORK_CHANGELOG.md before calling forksync publish."
+    - "Check whether any fork patch was superseded by upstream changes."

@@ -1,0 +1,31 @@
+{
+  "name": "forksync",
+  "version": "0.1.0",
+  "description": "Tool-agnostic upstream sync, AI conflict-resolution handoff, and hard-gated release framework for maintained Git forks.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Laokashouji/forksync.git"
+  },
+  "bin": {
+    "forksync": "./bin/forksync.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "check": "node --check bin/forksync.mjs src/*.mjs test/*.mjs"
+  },
+  "keywords": [
+    "git",
+    "fork",
+    "upstream",
+    "sync",
+    "merge",
+    "conflict-resolution",
+    "ai-agent",
+    "release-automation"
+  ]
+}

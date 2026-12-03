@@ -1,0 +1,25 @@
+# Example: Tracking upstream/main and opening a PR for human review
+version: 1
+name: my-service-fork
+
+upstream:
+  url: https://github.com/OWNER/UPSTREAM-SERVICE.git
+  remote: upstream
+  branch: main
+  strategy: branch
+  versionFile: package.json
+
+fork:
+  originRemote: origin
+  branch: main
+  invariantsDoc: FORK.md
+
+verify:
+  commands:
+    - name: test
+      run: npm test
+
+publish:
+  mode: pull-request
+  prBranchTemplate: "chore/sync-upstream-{targetSlug}"
+  prTitleTemplate: "chore(sync): merge upstream {target}"

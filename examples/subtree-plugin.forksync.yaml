@@ -1,0 +1,34 @@
+# Example: Forking a subdirectory of an upstream monorepo (e.g. a plugin package)
+version: 1
+name: my-plugin-fork
+
+upstream:
+  url: https://github.com/OWNER/MONOREPO.git
+  branch: main
+  strategy: subtree
+  prefix: packages/my-plugin
+  versionFile: package.json
+
+fork:
+  originRemote: origin
+  branch: main
+  mirrorUpstreamBranch: upstream
+  invariantsDoc: FORK.md
+  commitMessage: "merge(sync): sync upstream {targetVersion}"
+  adaptCommitMessage: "fix(sync): adapt upstream {targetVersion}"
+
+verify:
+  commands:
+    - name: test
+      run: bun test
+
+publish:
+  mode: direct-push
+  closeFailureIssueLabels:
+    - sync-failed
+
+ai:
+  rules:
+    - "Keep package.json version aligned with upstream."
+    - "Preserve all fork fixes documented in FORK.md without weakening upstream test assertions."
+    - "Remove redundant fork code if upstream has natively implemented the same fix, and update FORK.md."
