@@ -550,7 +550,12 @@ export function runDoctor(options = {}) {
             detail: `${entry.enabled ? "enabled" : "disabled"} | strategy=${cfg.upstream.strategy} | publish=${cfg.publish.mode}`,
           });
         } catch (err) {
-          checks.push({ name: `repo:${entry.path}`, ok: false, detail: err.message });
+          checks.push({
+            name: `repo:${entry.path}`,
+            ok: false,
+            optional: !entry.enabled,
+            detail: `${entry.enabled ? "" : "[disabled] "}${err.message}`,
+          });
         }
       }
     } catch (err) {
