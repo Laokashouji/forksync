@@ -68,6 +68,8 @@ jobs:
           node-version: "22"
       - name: Run forksync
         run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git clone --depth 1 https://github.com/Laokashouji/forksync.git /tmp/forksync
           node /tmp/forksync/bin/forksync.mjs run --repo "$GITHUB_WORKSPACE"
 ```

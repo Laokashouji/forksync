@@ -16,6 +16,7 @@ set -euo pipefail
 PROMPT="$(cat "$FORKSYNC_PROMPT_FILE")"
 
 paseo run \
+  --no-wait \
   --provider codex/gpt-5.4 \
   --mode full-access \
   --cwd "$FORKSYNC_REPO_DIR" \

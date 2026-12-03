@@ -57,6 +57,8 @@ function setupBranchPair(root, { forkBranch = "main", initialFiles = {} } = {}) 
   git(upstreamWork, ["push", "-u", "origin", "main"]);
 
   git(root, ["clone", upstreamBare, forkWork]);
+  git(forkWork, ["config", "user.name", "Test"]);
+  git(forkWork, ["config", "user.email", "test@example.com"]);
   git(forkWork, ["remote", "rename", "origin", "upstream"]);
   git(forkWork, ["remote", "add", "origin", originBare]);
   if (forkBranch !== "main") {
@@ -307,6 +309,8 @@ test("subtree strategy mirrors monorepo subdirectory and updates mirrorUpstreamB
     git(monoWork, ["subtree", "split", "--prefix=packages/my-plugin", "HEAD", "-b", "init-split"]);
     fs.mkdirSync(forkWork, { recursive: true });
     git(forkWork, ["init", "-b", "main"]);
+    git(forkWork, ["config", "user.name", "Test"]);
+    git(forkWork, ["config", "user.email", "test@example.com"]);
     git(forkWork, ["remote", "add", "origin", originBare]);
     git(forkWork, ["fetch", monoWork, "init-split:refs/heads/upstream"]);
     git(forkWork, ["merge", "--ff-only", "upstream"]);
