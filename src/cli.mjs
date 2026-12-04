@@ -10,6 +10,7 @@ import {
   runDoctor,
   runRepo,
 } from "./engine.mjs";
+import { startUiServer } from "./ui.mjs";
 
 function printHelp() {
   const text = `forksync — Tool-agnostic upstream sync, AI conflict handoff & hard-gated release CLI
@@ -23,6 +24,7 @@ Usage:
   forksync status [options]                      Show active handoff sessions and last repo sync status
   forksync doctor [options]                      Check environment tools, config schema, and registry
   forksync init [options]                        Scaffold .forksync.yaml in a repository
+  forksync ui [--port 4789] [--host 127.0.0.1]   Start built-in local web dashboard & config editor
 
 Common Options:
   --repo <dir>                Target repository directory (default: current directory)
@@ -67,6 +69,9 @@ function parseArgs(argv) {
     "--branch",
     "--prefix",
     "--name",
+    "--host",
+    "--port",
+    "--service-log",
   ]);
   const boolFlags = new Set([
     "--no-fetch",
@@ -287,6 +292,25 @@ export async function runCli(argv = process.argv.slice(2)) {
           name: opts.name,
         });
         break;
+      case "ui": {
+        const ui = await startUiServer({
+          host: opts.host || "127.0.0.1",
+          port: opts.port !== undefined ? Number(opts.port) : 4789,
+          registryPath: opts.registry || null,
+          serviceLogPath: opts.serviceLog || null,
+        });
+        process.stdout.write(`forksync UI listening at ${ui.url}\n`);
+        process.stdout.write(`Registry: ${ui.registryPath}\n`);
+        process.stdout.write("Press Ctrl+C to stop.\n");
+        await new Promise((resolve) => {
+          const shutdown = () => {
+            ui.server.close(() => resolve());
+          };
+          process.once("SIGINT", shutdown);
+          process.once("SIGTERM", shutdown);
+        });
+        return EXIT_OK;
+      }
       default:
         throw new Error(`Unknown command: ${command} (run "forksync --help" for usage)`);
     }

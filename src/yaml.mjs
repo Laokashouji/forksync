@@ -451,6 +451,10 @@ function formatScalarYaml(val) {
     str === "~" ||
     /^[-?:,\[\]{}#&*!|>'"%@`]/.test(str) ||
     /[:#]\s|\s#/.test(str) ||
+    str.endsWith(":") ||
+    str.includes('"') ||
+    str.includes("'") ||
+    str.includes("\\") ||
     /^-?\d+(?:\.\d+)?$/.test(str) ||
     str.trim() !== str
   ) {

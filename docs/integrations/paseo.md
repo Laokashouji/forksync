@@ -15,14 +15,34 @@ set -euo pipefail
 # Clear caller agent env vars so manual runs from inside another Paseo session still target FORKSYNC_REPO_DIR.
 unset PASEO_AGENT_ID PASEO_WORKSPACE_ID PASEO_SESSION_ID || true
 
-# Reads prompt prepared by forksync and launches a Paseo agent in the repo directory.
+# Reuse (or lazily create) a hidden --background workspace per repo so automated runs do not clutter the Paseo sidebar.
+BG_TITLE="forksync-bg: ${FORKSYNC_REPO_NAME}"
+WKS_ID="$(
+  paseo workspace ls --background --json 2>/dev/null \
+    | REPO_DIR="$FORKSYNC_REPO_DIR" BG_TITLE="$BG_TITLE" node -e '
+        const raw = require("node:fs").readFileSync(0, "utf8").trim();
+        if (!raw) process.exit(0);
+        const list = JSON.parse(raw);
+        const items = Array.isArray(list) ? list : (list.workspaces || []);
+        const hit = items.find((w) => w.background === true && w.cwd === process.env.REPO_DIR && (w.name === process.env.BG_TITLE || w.title === process.env.BG_TITLE));
+        if (hit && (hit.workspaceId || hit.id)) process.stdout.write(String(hit.workspaceId || hit.id));
+      ' 2>/dev/null || true
+)"
+if [ -z "$WKS_ID" ]; then
+  WKS_ID="$(
+    paseo workspace create --isolation local --path "$FORKSYNC_REPO_DIR" --title "$BG_TITLE" --background --json \
+      | node -e 'const d = JSON.parse(require("node:fs").readFileSync(0, "utf8")); process.stdout.write(String(d.workspaceId || d.id || ""));'
+  )"
+fi
+
+# Reads prompt prepared by forksync and launches a Paseo agent inside the hidden background workspace.
 PROMPT="$(cat "$FORKSYNC_PROMPT_FILE")"
 
 paseo run \
   --no-wait \
+  --workspace "$WKS_ID" \
   --provider codex/gpt-5.4 \
   --mode full-access \
-  --cwd "$FORKSYNC_REPO_DIR" \
   --title "forksync: ${FORKSYNC_REPO_NAME} ${FORKSYNC_TARGET_VERSION}" \
   "$PROMPT"
 ```

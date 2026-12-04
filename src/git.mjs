@@ -172,6 +172,26 @@ export function safeFastForwardLocalRepo(repoDir, { originRemote, forkBranch, mi
           { allowFailure: true },
         );
         if (moveRes.status === 0) {
+          // If working copy @ is an empty undescribed commit sitting directly on the previous bookmark SHA, advance @ too.
+          if (localSha && localSha !== remoteSha) {
+            const wcCheck = execCmd(
+              "jj",
+              [
+                "--repository",
+                repoDir,
+                "log",
+                "-r",
+                "@",
+                "--no-graph",
+                "-T",
+                'empty ++ "|" ++ description ++ "|" ++ parents.map(|p| p.commit_id()).join(",")',
+              ],
+              { allowFailure: true },
+            );
+            if (wcCheck.status === 0 && wcCheck.stdout.trim() === `true||${localSha}`) {
+              execCmd("jj", ["--repository", repoDir, "new", forkBranch], { allowFailure: true });
+            }
+          }
           result.fastForwarded = true;
           result.jjSynced = true;
           return result;

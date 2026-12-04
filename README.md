@@ -90,6 +90,7 @@ forksync fail <SESSION_ID> --reason "Upstream removed required extension API"
 | `forksync status` | List active handoff sessions and last status per registered repo |
 | `forksync doctor` | Check runtime tools (`node`, `git`, `gh`, `mergiraf`), repo config & registry |
 | `forksync init` | Generate a starter `.forksync.yaml` |
+| `forksync ui [--port 4789]` | Start built-in zero-dependency local web dashboard & validated config editor (`127.0.0.1` only) |
 
 | Exit Code | Meaning |
 | --- | --- |
