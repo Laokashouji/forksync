@@ -8,6 +8,9 @@ import { runCli } from "../src/cli.mjs";
 import { EXIT_NEEDS_AI, EXIT_OK, checkRepo, failSession, initRepoConfig, publishSession, runAll, runDoctor, runRepo } from "../src/engine.mjs";
 import { execCmd, runGit } from "../src/git.mjs";
 
+// Isolate integration tests from the operator's real ~/.config/forksync/registry.yaml.
+process.env.FORKSYNC_REGISTRY = path.join(os.tmpdir(), `forksync-test-no-registry-${process.pid}.yaml`);
+
 function makeTempDir(prefix = "forksync-test-") {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
@@ -632,6 +635,57 @@ publish:
     assert.equal(fs.existsSync(path.join(forkWork, "local-wip.txt")), true);
   } finally {
     process.env.FORKSYNC_STATE_DIR = prevState;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("unregistered repo does not inherit notifiers from auto-discovered host registry", async () => {
+  const root = makeTempDir();
+  const stateDir = path.join(root, "state");
+  const prevState = process.env.FORKSYNC_STATE_DIR;
+  const prevReg = process.env.FORKSYNC_REGISTRY;
+  process.env.FORKSYNC_STATE_DIR = stateDir;
+
+  try {
+    const { upstreamWork, forkWork } = setupBranchPair(root);
+    const leakedMarker = path.join(root, "should-not-exist.txt");
+    const fakeHostReg = path.join(root, "host-registry.yaml");
+    fs.writeFileSync(
+      fakeHostReg,
+      `
+notifiers:
+  - type: command
+    command: "echo LEAKED > ${leakedMarker}"
+repos:
+  - path: ${path.join(root, "some-other-repo")}
+`,
+      "utf8",
+    );
+    process.env.FORKSYNC_REGISTRY = fakeHostReg;
+
+    writeAndCommit(
+      forkWork,
+      {
+        ".forksync.yaml": `
+version: 1
+name: unregistered-demo
+upstream: { remote: upstream, branch: main, strategy: branch }
+fork: { originRemote: origin, branch: main }
+publish: { mode: direct-push }
+`,
+      },
+      "chore: add config",
+    );
+    git(forkWork, ["push", "origin", "main"]);
+    writeAndCommit(upstreamWork, { "a.txt": "hi\n" }, "feat: upstream commit");
+    git(upstreamWork, ["push", "origin", "main"]);
+
+    const res = await runRepo(forkWork);
+    assert.equal(res.status, "SYNCED_CLEAN");
+    assert.equal(fs.existsSync(leakedMarker), false);
+  } finally {
+    process.env.FORKSYNC_STATE_DIR = prevState;
+    process.env.FORKSYNC_REGISTRY = prevReg;
     fs.rmSync(root, { recursive: true, force: true });
   }
 });

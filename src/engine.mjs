@@ -41,6 +41,7 @@ export const EXIT_NEEDS_AI = 2;
 
 function loadMergedConfigForRepo(repoDir, options = {}) {
   const baseConfig = loadRepoConfig(repoDir, { configPath: options.configPath || null });
+  const explicitRegistry = Boolean(options.registry || options.registryPath);
   let registry = options.registry || null;
   if (!registry) {
     const candidate = options.registryPath || defaultRegistryPath();
@@ -51,6 +52,10 @@ function loadMergedConfigForRepo(repoDir, options = {}) {
     }
   }
   const matchedEntry = registry?.repos?.find((r) => path.resolve(r.path) === baseConfig.repoDir) || null;
+  // Auto-discovered host registry defaults only apply to repos registered in it, so ad-hoc/temp repos never trigger personal notifiers or escalators.
+  if (!explicitRegistry && !matchedEntry) {
+    return { config: baseConfig, registryPath: null };
+  }
   const merged = mergeRuntimeDefaults(baseConfig, registry, matchedEntry);
   return { config: merged, registryPath: registry?.path || null };
 }
