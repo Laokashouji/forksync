@@ -137,6 +137,12 @@ repos:
     assert.equal(togRes.status, 200);
     const ov2 = await (await fetch(ui.url + "/api/overview")).json();
     assert.equal(ov2.repos[0].enabled, false);
+
+    // 8. Inline <script> in rendered HTML must parse cleanly as valid JS (guards template literal escapes).
+    const dashboardHtml = await (await fetch(ui.url + "/")).text();
+    const scriptMatch = dashboardHtml.match(/<script>([\s\S]*?)<\/script>/);
+    assert.ok(scriptMatch, "expected inline <script> block");
+    assert.doesNotThrow(() => new Function(scriptMatch[1]));
   } finally {
     if (ui) await new Promise((r) => ui.server.close(r));
     process.env.FORKSYNC_STATE_DIR = prevState;

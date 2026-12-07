@@ -417,7 +417,7 @@ function renderOverview() {
     + '</div>';
 
   if (ov.repos.length === 0) {
-    html += '<div class="card empty">尚未注册任何 Fork 仓库。前往 <button class="sm primary" onclick="openConfig(\'registry\')">配置管理</button> 添加仓库路径。</div>';
+    html += '<div class="card empty">尚未注册任何 Fork 仓库。前往 <button class="sm primary" onclick="openConfig(\\'registry\\')">配置管理</button> 添加仓库路径。</div>';
   } else {
     html += '<div class="repo-grid">';
     for (const r of ov.repos) {
@@ -469,7 +469,7 @@ function renderOverview() {
       const lbl = j.status === "running" ? "运行中" : j.exitCode === 2 ? "待 AI 处理" : j.status === "done" ? "完成" : "失败";
       html += '<div class="doctor-row" style="justify-content:space-between">'
         + '<div><span class="tag ' + cls + '">' + lbl + '</span> <strong>' + esc(j.label) + '</strong> <span class="hint">' + esc(fmtTime(j.startedAt)) + '</span></div>'
-        + '<button class="sm" onclick="openJobLog(\'' + esc(j.id) + '\')">查看输出</button>'
+        + '<button class="sm" onclick="openJobLog(\\'' + esc(j.id) + '\\')">查看输出</button>'
         + '</div>';
     }
     html += '</div></div>';
@@ -502,9 +502,9 @@ async function renderSessions() {
       + '<div><h3 class="repo-title">' + esc(s.repoName) + ' ' + statusTag(s.status) + '</h3>'
       + '<div class="repo-path">Session: <code>' + esc(s.sessionId) + '</code> · 创建于 ' + esc(fmtTime(s.createdAt)) + '</div></div>'
       + '<div class="toolbar">'
-      + '<button class="sm" onclick="copyText(\'' + esc(cmd) + '\')">复制发布命令</button>'
-      + '<button class="sm" onclick="toggleHandoff(\'' + esc(s.sessionId) + '\')">查看 handoff.md</button>'
-      + '<button class="sm danger" onclick="abortSession(\'' + esc(s.sessionId) + '\')">中止并清理</button>'
+      + '<button class="sm" onclick="copyText(\\'' + esc(cmd) + '\\')">复制发布命令</button>'
+      + '<button class="sm" onclick="toggleHandoff(\\'' + esc(s.sessionId) + '\\')">查看 handoff.md</button>'
+      + '<button class="sm danger" onclick="abortSession(\\'' + esc(s.sessionId) + '\\')">中止并清理</button>'
       + '</div></div>'
       + '<div class="meta-rows" style="margin-top:10px">'
       + '<div>版本：<code>' + esc(s.plan?.baseVersion) + ' → ' + esc(s.plan?.targetLabel || s.plan?.targetVersion) + '</code></div>'
@@ -564,7 +564,7 @@ async function loadAndRenderConfig() {
   }
 
   let side = '<div class="card side-list">'
-    + '<button class="side-item ' + (state.configTarget === "registry" ? "active" : "") + '" onclick="openConfig(\'registry\')"><span>宿主机 registry.yaml</span><span class="tag blue">全局</span></button>';
+    + '<button class="side-item ' + (state.configTarget === "registry" ? "active" : "") + '" onclick="openConfig(\\'registry\\')"><span>宿主机 registry.yaml</span><span class="tag blue">全局</span></button>';
   for (const r of ov.repos) {
     side += '<button class="side-item ' + (state.configTarget === r.index ? "active" : "") + '" onclick="openConfig(' + r.index + ')"><span>' + esc(r.name) + '</span>' + (r.configDirty ? '<span class="tag amber">改</span>' : '') + '</button>';
   }
@@ -582,8 +582,8 @@ async function loadAndRenderConfig() {
     + '</h3><div class="repo-path">' + esc(cd.path || cd.configPath) + '</div></div>'
     + '<div class="toolbar">'
     + '<div class="seg">'
-    + '<button class="' + (state.configMode === "form" ? "active" : "") + '" ' + (canForm ? '' : 'disabled') + ' onclick="setConfigMode(\'form\')">表单编辑</button>'
-    + '<button class="' + (state.configMode === "yaml" ? "active" : "") + '" onclick="setConfigMode(\'yaml\')">YAML 源码</button>'
+    + '<button class="' + (state.configMode === "form" ? "active" : "") + '" ' + (canForm ? '' : 'disabled') + ' onclick="setConfigMode(\\'form\\')">表单编辑</button>'
+    + '<button class="' + (state.configMode === "yaml" ? "active" : "") + '" onclick="setConfigMode(\\'yaml\\')">YAML 源码</button>'
     + '</div>'
     + '<button class="primary" onclick="saveCurrentConfig()">校验并保存</button>'
     + '</div></div>';
@@ -732,13 +732,13 @@ function renderRepoForm(p) {
   html += '</div>';
 
   html += '<div class="field"><label>AI 解冲突规则（ai.rules，每行一条）</label>'
-    + '<textarea id="rf-rules" rows="5">' + esc(rules.join("\n")) + '</textarea></div>';
+    + '<textarea id="rf-rules" rows="5">' + esc(rules.join("\\n")) + '</textarea></div>';
 
   return html;
 }
 
 function cmdRowHtml(name = "", run = "") {
-  const rows = Math.min(6, Math.max(1, String(run).split("\n").length));
+  const rows = Math.min(6, Math.max(1, String(run).split("\\n").length));
   return '<div class="row-item" style="grid-template-columns:160px 1fr auto">'
     + '<input type="text" class="rc-name" value="' + esc(name) + '" placeholder="步骤名" />'
     + '<textarea class="rc-run" rows="' + rows + '" placeholder="shell 命令">' + esc(run) + '</textarea>'
@@ -829,7 +829,7 @@ async function saveCurrentConfig() {
 
     const cmds = [];
     document.querySelectorAll("#rf-cmds .row-item").forEach((row, idx) => {
-      const run = row.querySelector(".rc-run").value.replace(/\s+$/, "");
+      const run = row.querySelector(".rc-run").value.replace(/\\s+$/, "");
       if (!run.trim()) return;
       const name = row.querySelector(".rc-name").value.trim() || ("check-" + (idx + 1));
       cmds.push({ name, run });
@@ -837,7 +837,7 @@ async function saveCurrentConfig() {
     base.verify = { ...(base.verify || {}), commands: cmds };
 
     const rules = document.getElementById("rf-rules").value
-      .split(/\r?\n/)
+      .split(/\\r?\\n/)
       .map((l) => l.trim())
       .filter(Boolean);
     base.ai = { ...(base.ai || {}), rules };
@@ -907,16 +907,16 @@ async function loadAndRenderLogs() {
   if (!ov) return;
 
   let side = '<div class="card side-list">'
-    + '<button class="side-item ' + (state.logTarget === "service" ? "active" : "") + '" onclick="selectLog(\'service\')"><span>service.log</span><span class="tag blue">全局</span></button>';
+    + '<button class="side-item ' + (state.logTarget === "service" ? "active" : "") + '" onclick="selectLog(\\'service\\')"><span>service.log</span><span class="tag blue">全局</span></button>';
   for (const r of ov.repos) {
-    side += '<button class="side-item ' + (state.logTarget === "repo:" + r.index + ":sync" ? "active" : "") + '" onclick="selectLog(\'repo:' + r.index + ':sync\')"><span>' + esc(r.name) + '</span><span class="tag gray">sync</span></button>';
+    side += '<button class="side-item ' + (state.logTarget === "repo:" + r.index + ":sync" ? "active" : "") + '" onclick="selectLog(\\'repo:' + r.index + ':sync\\')"><span>' + esc(r.name) + '</span><span class="tag gray">sync</span></button>';
     if (r.hasFailureLog) {
-      side += '<button class="side-item ' + (state.logTarget === "repo:" + r.index + ":fail" ? "active" : "") + '" onclick="selectLog(\'repo:' + r.index + ':fail\')"><span>' + esc(r.name) + '</span><span class="tag red">fail</span></button>';
+      side += '<button class="side-item ' + (state.logTarget === "repo:" + r.index + ":fail" ? "active" : "") + '" onclick="selectLog(\\'repo:' + r.index + ':fail\\')"><span>' + esc(r.name) + '</span><span class="tag red">fail</span></button>';
     }
   }
   for (const j of ov.jobs.slice(0, 8)) {
     const cls = j.status === "running" ? "blue" : j.status === "done" ? "green" : "red";
-    side += '<button class="side-item ' + (state.logTarget === "job:" + j.id ? "active" : "") + '" onclick="selectLog(\'job:' + esc(j.id) + '\')"><span style="overflow:hidden;text-overflow:ellipsis">' + esc(j.label) + '</span><span class="tag ' + cls + '">' + (j.status === "running" ? "运行" : "任务") + '</span></button>';
+    side += '<button class="side-item ' + (state.logTarget === "job:" + j.id ? "active" : "") + '" onclick="selectLog(\\'job:' + esc(j.id) + '\\')"><span style="overflow:hidden;text-overflow:ellipsis">' + esc(j.label) + '</span><span class="tag ' + cls + '">' + (j.status === "running" ? "运行" : "任务") + '</span></button>';
   }
   side += '</div>';
 
