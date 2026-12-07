@@ -360,7 +360,8 @@ async function api(url, opts = {}) {
     headers["x-forksync-token"] = TOKEN;
     headers["content-type"] = "application/json";
   }
-  const res = await fetch(url, { ...opts, headers });
+  const targetUrl = typeof url === "string" && url.startsWith("/api/") ? "." + url : url;
+  const res = await fetch(targetUrl, { ...opts, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
   return data;
