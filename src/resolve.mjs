@@ -3,8 +3,10 @@ import fs from "node:fs";
 import path from "node:path";
 
 import {
+  DEFAULT_NETWORK_TIMEOUT_MS,
   ensureRemote,
   execShell,
+  gitNetworkEnv,
   isAncestor,
   readFileAtRef,
   refExists,
@@ -137,7 +139,10 @@ function resolveBranchStrategy(repoDir, config, options) {
   const { remote, branch, url, versionFile } = config.upstream;
   if (!options.noFetch) {
     ensureRemote(repoDir, remote, url);
-    runGit(repoDir, ["fetch", "--quiet", remote, branch], { env: config.env });
+    runGit(repoDir, ["fetch", "--quiet", remote, branch], {
+      env: gitNetworkEnv(config.env),
+      timeoutMs: DEFAULT_NETWORK_TIMEOUT_MS,
+    });
   }
   const upstreamRef = `${remote}/${branch}`;
   if (!refExists(repoDir, `refs/remotes/${upstreamRef}`)) {
@@ -174,10 +179,14 @@ function resolveSubtreeStrategy(repoDir, config, options) {
     if (!fs.existsSync(path.join(cacheDir, ".git"))) {
       fs.rmSync(cacheDir, { recursive: true, force: true });
       runGit(path.dirname(cacheDir), ["clone", "--quiet", "--branch", branch, url, cacheDir], {
-        env: config.env,
+        env: gitNetworkEnv(config.env),
+        timeoutMs: DEFAULT_NETWORK_TIMEOUT_MS,
       });
     } else {
-      runGit(cacheDir, ["fetch", "--quiet", "--prune", "origin", branch], { env: config.env });
+      runGit(cacheDir, ["fetch", "--quiet", "--prune", "origin", branch], {
+        env: gitNetworkEnv(config.env),
+        timeoutMs: DEFAULT_NETWORK_TIMEOUT_MS,
+      });
       runGit(cacheDir, ["checkout", "--quiet", "--force", "FETCH_HEAD"]);
     }
 
@@ -235,7 +244,10 @@ function resolveSemverTagStrategy(repoDir, config, baseVersion, options) {
   const { remote, branch, url, tagPattern, bumpPolicy, reconcile } = config.upstream;
   if (!options.noFetch) {
     ensureRemote(repoDir, remote, url);
-    runGit(repoDir, ["fetch", "--quiet", "--tags", remote, branch], { env: config.env });
+    runGit(repoDir, ["fetch", "--quiet", "--tags", remote, branch], {
+      env: gitNetworkEnv(config.env),
+      timeoutMs: DEFAULT_NETWORK_TIMEOUT_MS,
+    });
   }
 
   const upstreamMainRef = `${remote}/${branch}`;
@@ -417,7 +429,8 @@ export function resolveSyncPlan(config, options = {}) {
     if (config.fork.mirrorUpstreamBranch) fetchOrigin.push(config.fork.mirrorUpstreamBranch);
     runGit(repoDir, ["fetch", "--quiet", config.fork.originRemote, ...fetchOrigin], {
       allowFailure: true,
-      env: config.env,
+      env: gitNetworkEnv(config.env),
+      timeoutMs: DEFAULT_NETWORK_TIMEOUT_MS,
     });
   }
 

@@ -4,6 +4,7 @@ import path from "node:path";
 
 import { defaultStateRoot } from "./config.mjs";
 import { runGit } from "./git.mjs";
+import { registerCleanup } from "./runtime.mjs";
 
 export function sanitizeSlug(text) {
   return String(text || "repo")
@@ -44,14 +45,26 @@ export function acquireRepoLock(repoName) {
   fs.mkdirSync(lockDir, { recursive: true });
   const lockFile = path.join(lockDir, `${sanitizeSlug(repoName)}.lock`);
 
-  const payload = JSON.stringify({ pid: process.pid, createdAt: new Date().toISOString() });
-  try {
-    fs.writeFileSync(lockFile, payload, { flag: "wx", encoding: "utf8" });
-    return () => {
+  const bindLockRelease = () => {
+    let released = false;
+    const unlink = () => {
+      if (released) return;
+      released = true;
       try {
         fs.unlinkSync(lockFile);
       } catch {}
     };
+    const unregister = registerCleanup(unlink);
+    return () => {
+      unregister();
+      unlink();
+    };
+  };
+
+  const payload = JSON.stringify({ pid: process.pid, createdAt: new Date().toISOString() });
+  try {
+    fs.writeFileSync(lockFile, payload, { flag: "wx", encoding: "utf8" });
+    return bindLockRelease();
   } catch (err) {
     if (err?.code !== "EEXIST") throw err;
   }
@@ -62,11 +75,7 @@ export function acquireRepoLock(repoName) {
     if (!isPidAlive(existing.pid)) {
       fs.unlinkSync(lockFile);
       fs.writeFileSync(lockFile, payload, { flag: "wx", encoding: "utf8" });
-      return () => {
-        try {
-          fs.unlinkSync(lockFile);
-        } catch {}
-      };
+      return bindLockRelease();
     }
     throw new Error(
       `Another forksync process (PID ${existing.pid}, started ${existing.createdAt}) holds the lock for "${repoName}".`,
@@ -75,11 +84,7 @@ export function acquireRepoLock(repoName) {
     if (readErr.message.includes("holds the lock")) throw readErr;
     fs.unlinkSync(lockFile);
     fs.writeFileSync(lockFile, payload, { flag: "wx", encoding: "utf8" });
-    return () => {
-      try {
-        fs.unlinkSync(lockFile);
-      } catch {}
-    };
+    return bindLockRelease();
   }
 }
 

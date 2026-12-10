@@ -172,7 +172,7 @@ export async function runRepo(repoDir, options = {}) {
       return handleEscalationOutcome(config, meta, options);
     }
 
-    const verifyResult = runVerificationSuite(config, meta, { logPrefix: "verify" });
+    const verifyResult = await runVerificationSuite(config, meta, { logPrefix: "verify" });
     meta.verifyResult = verifyResult;
     if (!verifyResult.ok) {
       meta.status = "VERIFY_FAILED";
@@ -216,7 +216,7 @@ export async function runRepo(repoDir, options = {}) {
       return handleEscalationOutcome(config, meta, options);
     }
 
-    const pub = executePublish(config, meta, { mode: "clean" });
+    const pub = await executePublish(config, meta, { mode: "clean" });
     const event = {
       event: pub.eventType,
       repoName: config.name,
@@ -318,7 +318,7 @@ export async function publishSession(sessionRef, options = {}) {
 
   const releaseLock = acquireRepoLock(config.name);
   try {
-    const pub = executePublish(config, meta, {
+    const pub = await executePublish(config, meta, {
       mode: "ai",
       note: options.note || "",
       forceVerify: Boolean(options.forceVerify),

@@ -1,7 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { execShell, listChangedFilesBetween } from "./git.mjs";
+import {
+  DEFAULT_IDLE_TIMEOUT_MS,
+  DEFAULT_MAX_STEP_TIMEOUT_MS,
+  execShellAsync,
+  listChangedFilesBetween,
+} from "./git.mjs";
 import { sanitizeSlug } from "./session.mjs";
 
 function tailText(text, maxLines = 60) {
@@ -24,7 +29,13 @@ function shouldRunSetup(setup, worktreeDir, baseSha) {
   return false;
 }
 
-export function runVerificationSuite(config, meta, options = {}) {
+function resolveStepTimeoutMs(stepSec, defaultSec, fallbackMs) {
+  if (stepSec !== null && stepSec !== undefined) return stepSec * 1000;
+  if (defaultSec !== null && defaultSec !== undefined) return defaultSec * 1000;
+  return fallbackMs;
+}
+
+export async function runVerificationSuite(config, meta, options = {}) {
   const logPrefix = options.logPrefix || "verify";
   const steps = [];
   const baseEnv = {
@@ -42,6 +53,8 @@ export function runVerificationSuite(config, meta, options = {}) {
       name: "setup",
       run: config.verify.setup.run,
       env: config.verify.setup.env || {},
+      idleTimeoutSec: config.verify.setup.idleTimeoutSec ?? null,
+      maxStepTimeoutSec: config.verify.setup.maxStepTimeoutSec ?? null,
     });
   }
   for (const cmd of config.verify.commands) {
@@ -54,21 +67,34 @@ export function runVerificationSuite(config, meta, options = {}) {
   for (let i = 0; i < toRun.length; i += 1) {
     const step = toRun[i];
     const started = Date.now();
-    const res = execShell(step.run, {
-      cwd: meta.worktreeDir,
-      env: { ...baseEnv, ...(step.env || {}) },
-      allowFailure: true,
-    });
-    const durationMs = Date.now() - started;
-    const output = [res.stdout, res.stderr].filter(Boolean).join("\n");
     const stepLogPath = path.join(
       meta.sessionDir,
       `${logPrefix}-${i + 1}-${sanitizeSlug(step.name)}.log`,
     );
-    fs.writeFileSync(stepLogPath, output, "utf8");
+    const idleTimeoutMs = resolveStepTimeoutMs(
+      step.idleTimeoutSec,
+      config.verify.idleTimeoutSec,
+      DEFAULT_IDLE_TIMEOUT_MS,
+    );
+    const maxTimeoutMs = resolveStepTimeoutMs(
+      step.maxStepTimeoutSec,
+      config.verify.maxStepTimeoutSec,
+      DEFAULT_MAX_STEP_TIMEOUT_MS,
+    );
+
+    const res = await execShellAsync(step.run, {
+      cwd: meta.worktreeDir,
+      env: { ...baseEnv, ...(step.env || {}) },
+      allowFailure: true,
+      logPath: stepLogPath,
+      idleTimeoutMs,
+      maxTimeoutMs,
+    });
+    const durationMs = Date.now() - started;
+    const output = [res.stdout, res.stderr].filter(Boolean).join("\n");
     fs.appendFileSync(
       combinedLogPath,
-      `\n=== [${step.name}] (${step.run}) exit=${res.status} (${durationMs}ms) ===\n${output}\n`,
+      `\n=== [${step.name}] (${step.run}) exit=${res.status}${res.timedOut ? ` timedOut=${res.timeoutReason}` : ""} (${durationMs}ms) ===\n${output}\n`,
       "utf8",
     );
 
@@ -77,6 +103,8 @@ export function runVerificationSuite(config, meta, options = {}) {
       run: step.run,
       ok: res.status === 0,
       exitCode: res.status,
+      timedOut: Boolean(res.timedOut),
+      timeoutReason: res.timeoutReason || null,
       durationMs,
       logPath: stepLogPath,
       tail: tailText(output, 60),
@@ -84,12 +112,13 @@ export function runVerificationSuite(config, meta, options = {}) {
     steps.push(record);
 
     if (!record.ok) {
+      const reasonDetail = res.timedOut && res.timeoutMessage ? res.timeoutMessage : `exit ${res.status}`;
       return {
         ok: false,
         steps,
         failedStep: record,
         combinedLogPath,
-        summary: `${step.name} failed (exit ${res.status})`,
+        summary: `${step.name} failed (${reasonDetail})`,
       };
     }
   }

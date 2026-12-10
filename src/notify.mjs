@@ -62,10 +62,12 @@ async function sendWebhook(notifier, event) {
         : event;
 
   const headers = { "content-type": "application/json", ...(notifier.headers || {}) };
+  const timeoutMs = (Number(notifier.timeoutSec) > 0 ? Number(notifier.timeoutSec) : 30) * 1000;
   const res = await fetch(url, {
     method: "POST",
     headers,
     body: JSON.stringify(bodyObj),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   return {
     type: "webhook",
@@ -79,6 +81,7 @@ function sendCommand(notifier, event, config) {
   if (!notifier.command) {
     return { type: "command", ok: false, skipped: true, detail: "missing command" };
   }
+  const timeoutMs = (Number(notifier.timeoutSec) > 0 ? Number(notifier.timeoutSec) : 60) * 1000;
   const res = execShell(notifier.command, {
     cwd: config.repoDir,
     env: {
@@ -90,6 +93,7 @@ function sendCommand(notifier, event, config) {
     },
     input: JSON.stringify(event),
     allowFailure: true,
+    timeoutMs,
   });
   return {
     type: "command",

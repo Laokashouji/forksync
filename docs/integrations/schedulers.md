@@ -13,6 +13,8 @@ Description=Run forksync across registered fork repositories
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/env forksync run-all --escalate
+# forksync enforces per-step idle/CPU watchdogs internally, so avoid killing multi-repo runs with a fixed total wall-clock cap.
+TimeoutStartSec=infinity
 ```
 
 `~/.config/systemd/user/forksync.timer`:

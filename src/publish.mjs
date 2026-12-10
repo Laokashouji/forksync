@@ -1,7 +1,10 @@
 import {
   commandExists,
+  DEFAULT_IDLE_TIMEOUT_MS,
+  DEFAULT_NETWORK_TIMEOUT_MS,
   execCmd,
-  execShell,
+  execShellAsync,
+  gitNetworkEnv,
   hasMergeHead,
   isAncestor,
   listConflictedFiles,
@@ -101,12 +104,17 @@ function closeFailureIssuesIfConfigured(config, meta, headSha) {
   }
 }
 
-export function executePublish(config, meta, options = {}) {
+export async function executePublish(config, meta, options = {}) {
   const wt = meta.worktreeDir;
   finalizeWorktreeCommit(config, meta);
+  const netEnv = gitNetworkEnv(config.env);
+  const hookIdleMs =
+    config.verify?.idleTimeoutSec !== undefined
+      ? config.verify.idleTimeoutSec * 1000
+      : DEFAULT_IDLE_TIMEOUT_MS;
 
   const hookEnv = {
-    ...config.env,
+    ...netEnv,
     FORKSYNC_REPO_DIR: config.repoDir,
     FORKSYNC_REPO_NAME: config.name,
     FORKSYNC_WORKTREE: wt,
@@ -122,7 +130,11 @@ export function executePublish(config, meta, options = {}) {
   };
 
   if (config.publish.prePublishCommand) {
-    execShell(config.publish.prePublishCommand, { cwd: wt, env: hookEnv });
+    await execShellAsync(config.publish.prePublishCommand, {
+      cwd: wt,
+      env: hookEnv,
+      idleTimeoutMs: hookIdleMs,
+    });
     finalizeWorktreeCommit(config, meta);
   }
 
@@ -130,7 +142,7 @@ export function executePublish(config, meta, options = {}) {
   const currentTreeSha = runGit(wt, ["rev-parse", "HEAD^{tree}"]).stdout.trim();
   let verifyResult = meta.verifyResult;
   if (!verifyResult?.ok || meta.lastVerifiedTreeSha !== currentTreeSha || options.forceVerify) {
-    verifyResult = runVerificationSuite(config, meta, { logPrefix: "publish-verify" });
+    verifyResult = await runVerificationSuite(config, meta, { logPrefix: "publish-verify" });
     if (!verifyResult.ok) {
       const err = new Error(
         `Publish gate failed at "${verifyResult.failedStep?.name}": ${verifyResult.summary}`,
@@ -141,7 +153,11 @@ export function executePublish(config, meta, options = {}) {
   }
 
   if (config.publish.preCheckCommand) {
-    execShell(config.publish.preCheckCommand, { cwd: wt, env: hookEnv });
+    await execShellAsync(config.publish.preCheckCommand, {
+      cwd: wt,
+      env: hookEnv,
+      idleTimeoutMs: hookIdleMs,
+    });
   }
 
   const headSha = revParse(wt, "HEAD");
@@ -160,7 +176,7 @@ export function executePublish(config, meta, options = {}) {
     if (config.fork.mirrorUpstreamBranch) {
       pushArgs.push(`${meta.plan.mergeSha}:refs/heads/${config.fork.mirrorUpstreamBranch}`);
     }
-    runGit(wt, pushArgs, { env: config.env });
+    runGit(wt, pushArgs, { env: netEnv, timeoutMs: DEFAULT_NETWORK_TIMEOUT_MS });
     const remoteSha = readRemoteRefSha(wt, origin, `refs/heads/${forkBranch}`);
     if (remoteSha && remoteSha !== headSha) {
       throw new Error(
@@ -170,7 +186,10 @@ export function executePublish(config, meta, options = {}) {
   } else if (mode === "pull-request") {
     const prBranch = renderTemplate(config.publish.prBranchTemplate, vars);
     const prTitle = renderTemplate(config.publish.prTitleTemplate, vars);
-    runGit(wt, ["push", "-u", origin, `HEAD:refs/heads/${prBranch}`], { env: config.env });
+    runGit(wt, ["push", "-u", origin, `HEAD:refs/heads/${prBranch}`], {
+      env: netEnv,
+      timeoutMs: DEFAULT_NETWORK_TIMEOUT_MS,
+    });
     if (commandExists("gh") && config.fork.githubRepo) {
       const existing = execCmd(
         "gh",
@@ -236,11 +255,14 @@ export function executePublish(config, meta, options = {}) {
     if (config.fork.mirrorUpstreamBranch) {
       pushArgs.push(`${meta.plan.mergeSha}:refs/heads/${config.fork.mirrorUpstreamBranch}`);
     }
-    runGit(wt, pushArgs, { env: config.env });
+    runGit(wt, pushArgs, { env: netEnv, timeoutMs: DEFAULT_NETWORK_TIMEOUT_MS });
     tag = renderTemplate(config.publish.tagTemplate, vars);
     const tagMsg = renderTemplate(config.publish.tagMessage, vars);
     runGit(wt, ["tag", "-a", tag, headSha, "-m", tagMsg]);
-    runGit(wt, ["push", origin, `refs/tags/${tag}`], { env: config.env });
+    runGit(wt, ["push", origin, `refs/tags/${tag}`], {
+      env: netEnv,
+      timeoutMs: DEFAULT_NETWORK_TIMEOUT_MS,
+    });
     const remoteTagSha = readRemoteRefSha(wt, origin, `refs/tags/${tag}`);
     if (!remoteTagSha) {
       throw new Error(`Remote tag readback failed for ${tag}`);
@@ -251,11 +273,12 @@ export function executePublish(config, meta, options = {}) {
       if (config.fork.mirrorUpstreamBranch) {
         pushArgs.push(`${meta.plan.mergeSha}:refs/heads/${config.fork.mirrorUpstreamBranch}`);
       }
-      runGit(wt, pushArgs, { env: config.env });
+      runGit(wt, pushArgs, { env: netEnv, timeoutMs: DEFAULT_NETWORK_TIMEOUT_MS });
     }
-    const hookRes = execShell(config.publish.releaseCommand, {
+    const hookRes = await execShellAsync(config.publish.releaseCommand, {
       cwd: wt,
       env: { ...hookEnv, FORKSYNC_HEAD_SHA: headSha },
+      idleTimeoutMs: hookIdleMs,
     });
     const outText = hookRes.stdout.trim();
     // Parse optional JSON or key=value lines emitted by releaseCommand (e.g. TAG=..., RELEASE_URL=...).
@@ -275,7 +298,7 @@ export function executePublish(config, meta, options = {}) {
 
   let readbackOutput = null;
   if (config.publish.readbackCommand) {
-    const rb = execShell(config.publish.readbackCommand, {
+    const rb = await execShellAsync(config.publish.readbackCommand, {
       cwd: wt,
       env: {
         ...hookEnv,
@@ -284,6 +307,7 @@ export function executePublish(config, meta, options = {}) {
         FORKSYNC_PR_URL: prUrl || "",
       },
       allowFailure: true,
+      idleTimeoutMs: hookIdleMs,
     });
     readbackOutput = rb.stdout.trim();
     if (!releaseUrl) {

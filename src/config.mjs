@@ -71,12 +71,19 @@ function normalizeStringArray(val) {
   return [String(val)];
 }
 
+function parseOptionalNonNegSec(val, fallback) {
+  if (val === undefined || val === null || val === "") return fallback;
+  const num = Number(val);
+  if (!Number.isFinite(num) || num < 0) return fallback;
+  return num;
+}
+
 function normalizeVerifyCommands(rawList) {
   if (!rawList) return [];
   const items = Array.isArray(rawList) ? rawList : [rawList];
   return items.map((entry, idx) => {
     if (typeof entry === "string") {
-      return { name: `check-${idx + 1}`, run: entry, env: {} };
+      return { name: `check-${idx + 1}`, run: entry, env: {}, idleTimeoutSec: null, maxStepTimeoutSec: null };
     }
     if (!entry || typeof entry !== "object" || !entry.run) {
       throw new Error(`Invalid verify.commands[${idx}]: expected string or { name?, run, env? }`);
@@ -85,6 +92,8 @@ function normalizeVerifyCommands(rawList) {
       name: String(entry.name || `check-${idx + 1}`),
       run: String(entry.run),
       env: entry.env && typeof entry.env === "object" ? entry.env : {},
+      idleTimeoutSec: parseOptionalNonNegSec(entry.idleTimeoutSec, null),
+      maxStepTimeoutSec: parseOptionalNonNegSec(entry.maxStepTimeoutSec, null),
     };
   });
 }
@@ -177,6 +186,8 @@ export function loadRepoConfig(repoDir, options = {}) {
       watchFiles: [],
       missingPath: null,
       env: {},
+      idleTimeoutSec: null,
+      maxStepTimeoutSec: null,
     };
   } else if (setupRaw && typeof setupRaw === "object" && setupRaw.run) {
     setup = {
@@ -185,6 +196,8 @@ export function loadRepoConfig(repoDir, options = {}) {
       watchFiles: normalizeStringArray(setupRaw.watchFiles),
       missingPath: setupRaw.missingPath ? String(setupRaw.missingPath) : null,
       env: setupRaw.env && typeof setupRaw.env === "object" ? setupRaw.env : {},
+      idleTimeoutSec: parseOptionalNonNegSec(setupRaw.idleTimeoutSec, null),
+      maxStepTimeoutSec: parseOptionalNonNegSec(setupRaw.maxStepTimeoutSec, null),
     };
   }
 
@@ -236,6 +249,8 @@ export function loadRepoConfig(repoDir, options = {}) {
     verify: {
       setup,
       commands: normalizeVerifyCommands(verify.commands),
+      idleTimeoutSec: parseOptionalNonNegSec(verify.idleTimeoutSec, 300),
+      maxStepTimeoutSec: parseOptionalNonNegSec(verify.maxStepTimeoutSec, 2700),
     },
     publish: {
       mode: publishMode,
